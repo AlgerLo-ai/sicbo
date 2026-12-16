@@ -113,7 +113,7 @@ h2{font:900 20px "Noto Serif TC",serif;color:var(--gold);margin:0 0 10px}
 <div id="stage" role="button" tabindex="0" aria-label="開骰">
 <canvas id="cv"></canvas>
 <div id="res" aria-live="polite"><div><b id="rc"></b><span id="rs"></span><em id="rw"></em></div></div>
-<div id="hint">先選籌碼並押注，再點畫面或按「開骰」</div>
+<div id="hint">先選籌碼並押注，再按「開骰」震盅</div>
 </div>
 
 <div id="table">
@@ -184,12 +184,17 @@ const velvet=canvasTex(512,(g,s)=>{
  g.strokeStyle='#f0c75e33';g.lineWidth=2;g.beginPath();g.arc(s/2,s/2,s*.16,0,7);g.stroke();
 });
 const dish=new THREE.Mesh(new THREE.CircleGeometry(R+.05,64),new THREE.MeshStandardMaterial({map:velvet,roughness:1}));
-dish.rotation.x=-Math.PI/2;dish.receiveShadow=true;scene.add(dish);
+const plat=new THREE.Group();scene.add(plat);
+dish.rotation.x=-Math.PI/2;dish.receiveShadow=true;plat.add(dish);
 const gold=new THREE.MeshStandardMaterial({color:'#f0c75e',roughness:.28,metalness:.9});
 const lacquer=new THREE.MeshStandardMaterial({color:'#1a0204',roughness:.35,metalness:.2,side:THREE.DoubleSide});
-const wall=new THREE.Mesh(new THREE.CylinderGeometry(R+RIM/2,R+RIM/2,WH,64,1,true),lacquer);wall.position.y=WH/2;wall.receiveShadow=true;scene.add(wall);
-const ring=new THREE.Mesh(new THREE.TorusGeometry(R+RIM/2,RIM/2,20,96),gold);ring.rotation.x=Math.PI/2;ring.position.y=WH;ring.castShadow=true;scene.add(ring);
-const base=new THREE.Mesh(new THREE.TorusGeometry(R+RIM*.8,.18,12,96),gold);base.rotation.x=Math.PI/2;base.position.y=.05;scene.add(base);
+const wall=new THREE.Mesh(new THREE.CylinderGeometry(R+RIM/2,R+RIM/2,WH,64,1,true),lacquer);wall.position.y=WH/2;wall.receiveShadow=true;plat.add(wall);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(R+RIM/2,RIM/2,20,96),gold);ring.rotation.x=Math.PI/2;ring.position.y=WH;ring.castShadow=true;plat.add(ring);
+/* glass dome over the dish, as on Macau electronic shakers */
+const dome=new THREE.Mesh(new THREE.SphereGeometry(R+RIM/2,48,20,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:'#ffffff',transparent:true,opacity:.07,roughness:.05,metalness:.3,depthWrite:false}));
+dome.scale.y=.75;dome.position.y=WH;plat.add(dome);
+const domeRim=new THREE.Mesh(new THREE.TorusGeometry(R+RIM/2,.06,8,96),new THREE.MeshStandardMaterial({color:'#ffffff',transparent:true,opacity:.35,roughness:.1}));domeRim.rotation.x=Math.PI/2;domeRim.position.y=WH+.02;plat.add(domeRim);
+const base=new THREE.Mesh(new THREE.TorusGeometry(R+RIM*.8,.18,12,96),gold);base.rotation.x=Math.PI/2;base.position.y=.05;plat.add(base);
 /* dark table around the dish */
 const tbl=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshStandardMaterial({color:'#1c0306',roughness:.9}));
 tbl.rotation.x=-Math.PI/2;tbl.position.y=-.01;tbl.receiveShadow=true;scene.add(tbl);
@@ -217,12 +222,12 @@ world.addContactMaterial(new CANNON.ContactMaterial(mWall,mDie,{friction:.1,rest
 world.addContactMaterial(new CANNON.ContactMaterial(mDie,mDie,{friction:.2,restitution:.4}));
 function plane(mat,pos,axis,ang){const b=new CANNON.Body({mass:0,material:mat});b.addShape(new CANNON.Plane());b.position.set(...pos);b.quaternion.setFromAxisAngle(new CANNON.Vec3(...axis),ang);world.addBody(b)}
 plane(mGround,[0,0,0],[1,0,0],-Math.PI/2);
-plane(mWall,[0,8,0],[1,0,0],Math.PI/2);
+plane(mWall,[0,WH+.75*(R+RIM/2)-.3,0],[1,0,0],Math.PI/2);
 /* round wall: 24 inward-facing planes */
 for(let i=0;i<24;i++){const t=i/24*Math.PI*2,nx=-Math.cos(t),nz=-Math.sin(t);plane(mWall,[R*Math.cos(t),0,R*Math.sin(t)],[0,1,0],Math.atan2(nx,nz))}
 
 /* click sound */
-let ac=null,lastClick=0,rumble=null,soundOn=true,voiceOK=false;
+let ac=null,lastClick=0,rumble=null,hum=null,soundOn=true,voiceOK=false;
 try{soundOn=localStorage.getItem('sicbo-sound')!=='off'}catch(e){}
 const sndBtn=document.getElementById('snd');
 function drawSnd(){sndBtn.textContent=soundOn?'聲音 開':'聲音 關';sndBtn.setAttribute('aria-pressed',soundOn)}
@@ -237,6 +242,9 @@ function initAudio(){
   const src=ac.createBufferSource();src.buffer=buf;src.loop=true;
   const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=900;bp.Q.value=.8;
   const g=ac.createGain();g.gain.value=0;src.connect(bp).connect(g).connect(ac.destination);src.start();rumble=g;
+  /* motor hum of the vibrating platform */
+  const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=50;const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=260;
+  const hg=ac.createGain();hg.gain.value=0;o.connect(lp).connect(hg).connect(ac.destination);o.start();hum=hg;
  }
  /* iOS only allows speech that a tap starts: unlock it once */
  if(!voiceOK&&window.speechSynthesis){try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);voiceOK=true}catch(e){}}
@@ -245,6 +253,7 @@ function rollingSound(){
  if(!rumble)return;let lvl=0;
  if(soundOn)dice.forEach(({body:b})=>{if(b.position.y<H+.12)lvl+=Math.min(1,(b.velocity.norm()+b.angularVelocity.norm()*.25)/10)});
  rumble.gain.setTargetAtTime(Math.min(.5,lvl*.22),ac.currentTime,.04);
+ if(hum)hum.gain.setTargetAtTime(soundOn?shakeAmp()*.12:0,ac.currentTime,.05);
 }
 function pickVoice(){const vs=window.speechSynthesis?speechSynthesis.getVoices():[];
  return vs.find(v=>/zh[-_]TW/i.test(v.lang))||vs.find(v=>/zh[-_]HK/i.test(v.lang))||vs.find(v=>/^zh/i.test(v.lang))||vs.find(v=>/^yue/i.test(v.lang))}
@@ -312,29 +321,33 @@ function roll(){
  initAudio();
  rolling=true;rollBtn.disabled=true;res.className='';hint.style.opacity=0;t0=performance.now();still=0;
  document.querySelectorAll('.bet.win').forEach(b=>b.classList.remove('win'));
- const a0=Math.random()*Math.PI*2;
- dice.forEach((d,i)=>{const b=d.body,a=a0+(i-1)*.7,r=R-1.1;
-  b.position.set(Math.cos(a)*r,rnd(2.2,2.8)+i*1.8,Math.sin(a)*r);randQuat(b.quaternion);
-  const sp=rnd(12,17),tang=rnd(-.5,.5);
-  b.velocity.set(-Math.cos(a+tang)*sp,rnd(-1,3),-Math.sin(a+tang)*sp);
-  b.angularVelocity.set(rnd(-28,28),rnd(-28,28),rnd(-28,28));b.wakeUp()});
+ shake(rnd(2.3,2.9));
+}
+/* ===== vibrating platform: the dish shakes, the dice jump and tumble ===== */
+let shakeT0=0,shakeEnd=0;const nextKick=[0,0,0];
+function shake(sec){const now=performance.now()/1000;shakeT0=now;shakeEnd=now+sec;dice.forEach(d=>d.body.wakeUp())}
+function shakeAmp(){const now=performance.now()/1000;if(now>=shakeEnd)return 0;return Math.min(1,(now-shakeT0)/.15,(shakeEnd-now)/.35)}
+function vibrate(simT){
+ const amp=shakeAmp();
+ plat.position.set(amp?rnd(-.025,.025)*amp:0,amp?Math.sin(simT*2*Math.PI*28)*.045*amp:0,amp?rnd(-.025,.025)*amp:0);
+ if(!amp)return;
+ dice.forEach(({body:b},i)=>{
+  if(simT<nextKick[i]||b.position.y>H*1.8||b.velocity.y>1)return; /* only dice sitting on the felt get kicked; a die on top falls when the one below jumps */
+  nextKick[i]=simT+rnd(.05,.13);b.wakeUp();
+  b.velocity.set(b.velocity.x*.6+rnd(-1.6,1.6),rnd(3.5,7.5)*amp,b.velocity.z*.6+rnd(-1.6,1.6));
+  b.angularVelocity.set(b.angularVelocity.x*.5+rnd(-14,14)*amp,b.angularVelocity.y*.5+rnd(-6,6)*amp,b.angularVelocity.z*.5+rnd(-14,14)*amp);
+ });
 }
 function check(){
+ if(shakeAmp()>0){still=0;t0=performance.now();return}
  const calm=dice.every(({body:b})=>b.sleepState===CANNON.Body.SLEEPING||(b.velocity.norm()<.06&&b.angularVelocity.norm()<.06));
  still=calm?still+1:0;
  if(still<15&&performance.now()-t0<9000)return;
  const faces=dice.map(d=>topFace(d.body));
  /* a die must lie flat on the felt: not tilted, not on top of another die */
  const bad=dice.filter((d,i)=>faces[i].flat<.97||d.body.position.y>H*1.25);
- if(bad.length){
-  bad.forEach(({body:b})=>{
-   let dx=b.position.x,dz=b.position.z;
-   dice.forEach(({body:o})=>{if(o!==b&&o.position.y<b.position.y){dx=b.position.x-o.position.x;dz=b.position.z-o.position.z}});
-   const l=Math.hypot(dx,dz)||1;let vx=dx/l,vz=dz/l;
-   /* keep the push pointing inside the dish */
-   if(Math.hypot(b.position.x+vx,b.position.z+vz)>R-H){vx=-b.position.x/(Math.hypot(b.position.x,b.position.z)||1);vz=-b.position.z/(Math.hypot(b.position.x,b.position.z)||1)}
-   b.wakeUp();b.velocity.set(vx*rnd(3,4.5),rnd(3,5),vz*rnd(3,4.5));b.angularVelocity.set(rnd(-8,8),rnd(-8,8),rnd(-8,8))});
-  still=0;t0=performance.now();return;
+ if(bad.length){ /* a die is stacked or leaning: vibrate again briefly to shake it down */
+  shake(rnd(.6,.9));still=0;t0=performance.now();return;
  }
  rolling=false;rollBtn.disabled=false;settle(faces.map(f=>f.val));
 }
@@ -384,10 +397,10 @@ function fit(){
 }
 const ro=new ResizeObserver(fit);ro.observe(stage);fit();
 
-let last=performance.now(),acc=0;const DT=1/120;
+let last=performance.now(),acc=0,simT=0;const DT=1/120;
 function loop(now){
  acc+=Math.min(.1,(now-last)/1000);last=now;
- while(acc>=DT){world.step(DT);acc-=DT}
+ while(acc>=DT){simT+=DT;vibrate(simT);world.step(DT);acc-=DT}
  dice.forEach(({mesh,body})=>{mesh.position.copy(body.position);mesh.quaternion.copy(body.quaternion)});
  if(rolling)check();
  rollingSound();
