@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>骰寶大小</title>
+<meta name="claude:search" content="澳門賭場風格的骰寶網頁遊戲：三顆骰子用 3D 物理引擎在紅絨圓盤裡翻滾，停下後依朝上點數開大、小、單、雙或豹子。可以用籌碼押注，有路單和實際機率對照理論機率。A Macau casino style sic bo dice game in red and gold with real physics, chips, betting areas and a results road.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#140406;--felt:#7c0d16;--felt2:#5a0910;--ink:#fbefd6;--mute:#d9b9a0;--gold:#f0c75e;--gold2:#a8802a;--big:#ff4d5e;--small:#5cc3ff;--line:#3a1216}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(ellipse at 50% 0,#3a0a10,var(--bg) 70%) fixed;color:var(--ink);font:16px/1.5 system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+main{max-width:1100px;margin:0 auto;padding:10px 14px 32px}
+.top{display:flex;flex-direction:column;height:100svh;min-height:520px;padding-bottom:12px}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 16px;padding:4px 2px 12px;border-bottom:2px solid var(--gold2);margin-bottom:12px}
+h1{font:900 clamp(32px,6vw,50px)/1.05 "Noto Serif TC",serif;margin:0;color:var(--gold);text-shadow:0 2px 0 #5a3a00,0 0 18px #f0c75e55}
+h1 small{font:700 15px system-ui,sans-serif;color:var(--mute);margin-inline-start:10px;letter-spacing:.05em}
+.bal{display:flex;gap:10px;align-items:center;font-variant-numeric:tabular-nums}
+.bal span{color:var(--mute);font-size:14px}
+.bal b{font:900 26px "Noto Serif TC",serif;color:var(--gold)}
+#stage{position:relative;flex:1 1 auto;min-height:260px;border-radius:22px;overflow:hidden;background:#0b0203;cursor:pointer;touch-action:manipulation;box-shadow:inset 0 0 0 3px var(--gold2),0 10px 40px #000a}
+#cv{display:block;width:100%;height:100%}
+#res{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s}
+#res.on{opacity:1}
+#res b{display:block;font:900 clamp(130px,30vw,260px)/1 "Noto Serif TC",serif;-webkit-text-stroke:3px #2a0a00;text-shadow:0 8px 30px #000c;transform:scale(.6);transition:transform .35s cubic-bezier(.2,1.6,.4,1)}
+#res.on b{transform:scale(1)}
+#res span{display:inline-block;margin:10px auto 0;padding:6px 18px;border-radius:99px;background:#000b;border:1px solid var(--gold2);font-size:clamp(17px,3vw,22px);font-variant-numeric:tabular-nums}
+#res em{display:block;font-style:normal;font-weight:800;font-size:clamp(20px,3.6vw,28px);margin-top:8px;text-shadow:0 2px 6px #000}
+#res.big b{color:var(--big)}#res.small b{color:var(--small)}#res.triple b{color:var(--gold)}
+#hint{position:absolute;left:0;right:0;bottom:14px;text-align:center;color:#fffd;font-size:15px;pointer-events:none;text-shadow:0 1px 3px #000;transition:opacity .3s}
+
+/* betting table */
+#table{flex:none;margin-top:10px;padding:8px;border-radius:18px;background:repeating-linear-gradient(45deg,#ffffff05 0 2px,transparent 2px 6px),var(--felt);border:3px solid var(--gold2);display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr 1.4fr;gap:8px}
+.bet{position:relative;min-height:84px;border:2px solid var(--gold);border-radius:12px;background:#ffffff08;color:var(--ink);display:grid;place-content:center;text-align:center;cursor:pointer;padding:8px 4px;font-family:inherit;transition:background .2s,box-shadow .2s}
+.bet:hover{background:#ffffff14}
+.bet:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.bet strong{font:900 clamp(28px,4.6vw,44px)/1 "Noto Serif TC",serif;color:var(--gold)}
+.bet.t strong{font-size:clamp(20px,3vw,28px)}
+.bet small{display:block;font-size:13px;color:var(--mute);margin-top:4px}
+.bet .stake{position:absolute;top:6px;right:6px;min-width:46px;height:46px;border-radius:50%;display:none;place-content:center;font:800 13px system-ui;color:#fff;background:radial-gradient(circle,#c41e2e 52%,#fff 53% 60%,#c41e2e 61%);box-shadow:0 2px 6px #000a;font-variant-numeric:tabular-nums}
+.bet .stake.on{display:grid}
+.bet.win{background:#f0c75e33;box-shadow:0 0 0 3px var(--gold),0 0 26px #f0c75eaa;animation:pulse 1s ease-in-out 3}
+@keyframes pulse{50%{background:#f0c75e66}}
+.controls{flex:none;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0 0}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{width:58px;height:58px;border-radius:50%;border:0;font:800 14px system-ui;color:#fff;cursor:pointer;box-shadow:0 3px 0 #0008;background:radial-gradient(circle,var(--c) 50%,#fff 51% 58%,var(--c) 59% 100%);transition:transform .15s}
+.chip[aria-pressed=true]{transform:translateY(-6px);box-shadow:0 0 0 3px var(--gold),0 8px 12px #000a}
+.chip:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.sp{flex:1}
+.btn{font-family:inherit;font-size:16px;font-weight:700;min-height:48px;padding:0 18px;border-radius:99px;border:1px solid var(--gold2);background:transparent;color:var(--mute);cursor:pointer}
+#roll{white-space:nowrap;font:900 22px "Noto Serif TC",serif;min-height:58px;padding:0 40px;border:0;background:linear-gradient(#ffe08a,#d9a531);color:#4a1a00;box-shadow:0 4px 0 #7a5300}
+.btn:disabled,#roll:disabled{opacity:.5;cursor:wait}
+.btn:focus-visible,#roll:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+
+/* road */
+h2{font:900 20px "Noto Serif TC",serif;color:var(--gold);margin:0 0 10px}
+.card{background:#00000040;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:14px}
+#road{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
+#road div{flex:none;width:58px;scroll-snap-align:end;text-align:center;border-radius:10px;padding:6px 2px;background:#ffffff0a;font-variant-numeric:tabular-nums}
+#road .d{font-size:13px;line-height:1.2;color:var(--mute)}
+#road .s{font-size:20px;font-weight:800}
+#road .k{font:900 18px "Noto Serif TC",serif}
+.big{color:var(--big)}.small{color:var(--small)}.triple{color:var(--gold)}
+#road .empty{width:auto;color:var(--mute);background:none}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.row{display:grid;grid-template-columns:2.4em minmax(0,1fr);gap:4px 10px;align-items:center;margin:10px 0;font-variant-numeric:tabular-nums}
+.row b{font:900 22px "Noto Serif TC",serif}
+.track{position:relative;height:14px;background:#ffffff14;border-radius:7px;overflow:hidden}
+.fill{height:100%;border-radius:7px;transition:width .4s}
+.mark{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
+.row small{grid-column:2;color:var(--mute);margin-top:-4px}
+.card p{margin:6px 0;color:var(--mute);font-size:15px}
+.card p strong{color:var(--ink)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#000d;border:1px solid var(--gold2);padding:10px 18px;border-radius:99px;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast.on{opacity:1}
+@media(max-width:640px){
+ main{padding:6px 10px 24px}
+ header{padding:0 2px 6px;margin-bottom:8px;flex-wrap:nowrap}
+ h1{font-size:28px}h1 small{display:none}
+ .bal b{font-size:22px}
+ #stage{border-radius:16px}
+ #table{grid-template-columns:1.25fr 1fr 1.1fr 1fr 1.25fr;gap:5px;padding:6px;margin-top:8px;border-width:2px}
+ .bet{min-height:64px;padding:4px 2px;border-radius:9px}
+ .bet strong{font-size:28px}.bet.t strong{font-size:19px}
+ .bet small{font-size:10.5px;margin-top:2px;line-height:1.2}
+ .bet .stake{min-width:30px;height:30px;font-size:10px;top:2px;right:2px}
+ .controls{gap:6px;margin-top:8px}
+ .chips{gap:6px}
+ .chip{width:44px;height:44px;font-size:12px}
+ .chip[aria-pressed=true]{transform:translateY(-3px)}
+ .btn{min-height:44px;padding:0 10px;font-size:14px}
+ #roll{flex:1 0 100%;min-height:50px;font-size:21px}
+}
+@media(prefers-reduced-motion:reduce){#res b,.fill{transition:none}.bet.win{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<div class="top">
+<header>
+<h1>骰寶<small>SIC BO · 大小</small></h1>
+<div class="bal"><span>籌碼</span><b id="bal">10,000</b></div>
+</header>
+
+<div id="stage" role="button" tabindex="0" aria-label="開骰">
+<canvas id="cv"></canvas>
+<div id="res" aria-live="polite"><div><b id="rc"></b><span id="rs"></span><em id="rw"></em></div></div>
+<div id="hint">先選籌碼下注，再點畫面或按「開骰」</div>
+</div>
+
+<div id="table">
+<button class="bet" id="b-small" data-k="small"><strong>小</strong><small>4–10 · 1 賠 1</small><span class="stake"></span></button>
+<button class="bet t" id="b-odd" data-k="odd"><strong>單</strong><small>1 賠 1</small><span class="stake"></span></button>
+<button class="bet t" id="b-triple" data-k="triple"><strong>任圍</strong><small>豹子 · 1 賠 30</small><span class="stake"></span></button>
+<button class="bet t" id="b-even" data-k="even"><strong>雙</strong><small>1 賠 1</small><span class="stake"></span></button>
+<button class="bet" id="b-big" data-k="big"><strong>大</strong><small>11–17 · 1 賠 1</small><span class="stake"></span></button>
+</div>
+
+<div class="controls">
+<div class="chips" id="chips"></div>
+<span class="sp"></span>
+<button class="btn" id="clear">清除注碼</button>
+<button class="btn" id="again">重複下注</button>
+<button id="roll">開骰</button>
+</div>
+
+</div>
+<div class="card">
+<h2>路單</h2>
+<div id="road"></div>
+</div>
+
+<div class="grid2">
+<div class="card">
+<h2>實際 vs 理論 <span id="n" style="font:400 15px system-ui;color:var(--mute)"></span></h2>
+<div id="stats"></div>
+<p>白線是理論機率；開越多局，色條越貼近白線。</p>
+</div>
+<div class="card">
+<h2>規則（澳門骰寶）</h2>
+<p><strong>小</strong>：總和 4–10；<strong>大</strong>：總和 11–17，皆 1 賠 1。</p>
+<p><strong>單 / 雙</strong>：總和為奇數或偶數，1 賠 1。</p>
+<p><strong>豹子</strong>（三顆相同）出現時，大、小、單、雙全部通殺；押<strong>任圍</strong>則 1 賠 30。</p>
+<p>216 種組合中：大 105（48.61%）、小 105（48.61%）、豹子 6（2.78%）。點數完全由物理模擬中骰子停下的姿態決定，程式不另外抽籤。</p>
+<p>籌碼為遊戲點數，只存在你的瀏覽器。<button class="btn" id="reset" style="min-height:36px;font-size:14px;margin-inline-start:6px">重置籌碼與紀錄</button></p>
+</div>
+</div>
+</main>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const stage=$('#stage'),cv=$('#cv'),rollBtn=$('#roll');
+const R=3.1,S=1.5,H=S/2,RIM=.55,WH=1.4;
+
+/* ===== three.js scene ===== */
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputEncoding=THREE.sRGBEncoding;
+const scene=new THREE.Scene();scene.background=new THREE.Color('#0b0203');
+const cam=new THREE.PerspectiveCamera(36,1,.1,100);
+scene.add(new THREE.HemisphereLight('#fff1d6','#2a0508',.55));
+const spot=new THREE.SpotLight('#fff3dc',1.25,40,Math.PI/5,.55,1);
+spot.position.set(2,14,4);spot.castShadow=true;spot.shadow.mapSize.set(1024,1024);spot.shadow.radius=4;
+scene.add(spot);scene.add(spot.target);
+
+function canvasTex(size,draw){const c=document.createElement('canvas');c.width=c.height=size;draw(c.getContext('2d'),size);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;return t}
+/* velvet dish with gold ring pattern */
+const velvet=canvasTex(512,(g,s)=>{
+ const gr=g.createRadialGradient(s/2,s/2,s*.05,s/2,s/2,s/2);gr.addColorStop(0,'#a3121f');gr.addColorStop(1,'#5c0710');g.fillStyle=gr;g.fillRect(0,0,s,s);
+ for(let i=0;i<14000;i++){g.fillStyle=`rgba(${Math.random()<.5?0:255},0,0,.05)`;g.fillRect(Math.random()*s,Math.random()*s,2,2)}
+ g.strokeStyle='#f0c75e88';g.lineWidth=3;[.44,.42].forEach(r=>{g.beginPath();g.arc(s/2,s/2,s*r,0,7);g.stroke()});
+ g.strokeStyle='#f0c75e33';g.lineWidth=2;g.beginPath();g.arc(s/2,s/2,s*.16,0,7);g.stroke();
+});
+const dish=new THREE.Mesh(new THREE.CircleGeometry(R+.05,64),new THREE.MeshStandardMaterial({map:velvet,roughness:1}));
+dish.rotation.x=-Math.PI/2;dish.receiveShadow=true;scene.add(dish);
+const gold=new THREE.MeshStandardMaterial({color:'#f0c75e',roughness:.28,metalness:.9});
+const lacquer=new THREE.MeshStandardMaterial({color:'#1a0204',roughness:.35,metalness:.2,side:THREE.DoubleSide});
+const wall=new THREE.Mesh(new THREE.CylinderGeometry(R+RIM/2,R+RIM/2,WH,64,1,true),lacquer);wall.position.y=WH/2;wall.receiveShadow=true;scene.add(wall);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(R+RIM/2,RIM/2,20,96),gold);ring.rotation.x=Math.PI/2;ring.position.y=WH;ring.castShadow=true;scene.add(ring);
+const base=new THREE.Mesh(new THREE.TorusGeometry(R+RIM*.8,.18,12,96),gold);base.rotation.x=Math.PI/2;base.position.y=.05;scene.add(base);
+/* dark table around the dish */
+const tbl=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshStandardMaterial({color:'#1c0306',roughness:.9}));
+tbl.rotation.x=-Math.PI/2;tbl.position.y=-.01;tbl.receiveShadow=true;scene.add(tbl);
+
+/* dice faces: 1 and 4 red, as on Macau tables */
+const PIPS={1:[[.5,.5]],2:[[.28,.28],[.72,.72]],3:[[.25,.25],[.5,.5],[.75,.75]],4:[[.28,.28],[.72,.28],[.28,.72],[.72,.72]],5:[[.26,.26],[.74,.26],[.5,.5],[.26,.74],[.74,.74]],6:[[.28,.24],[.72,.24],[.28,.5],[.72,.5],[.28,.76],[.72,.76]]};
+const faceMat=n=>new THREE.MeshStandardMaterial({roughness:.3,map:canvasTex(256,(g,s)=>{
+ g.fillStyle='#c9bfae';g.fillRect(0,0,s,s);
+ const r=s*.16;g.fillStyle='#fdf8ee';g.beginPath();g.moveTo(r,4);g.arcTo(s-4,4,s-4,s-4,r);g.arcTo(s-4,s-4,4,s-4,r);g.arcTo(4,s-4,4,4,r);g.arcTo(4,4,s-4,4,r);g.fill();
+ const red=n===1||n===4;
+ PIPS[n].forEach(([x,y])=>{const pr=n===1?s*.17:s*.085;const gr=g.createRadialGradient(x*s-pr*.3,y*s-pr*.3,pr*.1,x*s,y*s,pr);gr.addColorStop(0,red?'#ef3b50':'#3a3a3a');gr.addColorStop(1,red?'#9c0f22':'#0d0d0d');g.fillStyle=gr;g.beginPath();g.arc(x*s,y*s,pr,0,7);g.fill()});
+})});
+/* BoxGeometry face order: +x,-x,+y,-y,+z,-z ; opposite faces sum to 7 */
+const FACE_VAL=[1,6,2,5,3,4];
+const FACE_N=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+const mats=FACE_VAL.map(faceMat);
+const dieGeo=new THREE.BoxGeometry(S,S,S);
+
+/* ===== physics (cannon.js) ===== */
+const world=new CANNON.World();
+world.gravity.set(0,-40,0);world.broadphase=new CANNON.NaiveBroadphase();world.solver.iterations=16;world.allowSleep=true;
+const mGround=new CANNON.Material(),mWall=new CANNON.Material(),mDie=new CANNON.Material();
+world.addContactMaterial(new CANNON.ContactMaterial(mGround,mDie,{friction:.32,restitution:.32}));
+world.addContactMaterial(new CANNON.ContactMaterial(mWall,mDie,{friction:.1,restitution:.5}));
+world.addContactMaterial(new CANNON.ContactMaterial(mDie,mDie,{friction:.2,restitution:.4}));
+function plane(mat,pos,axis,ang){const b=new CANNON.Body({mass:0,material:mat});b.addShape(new CANNON.Plane());b.position.set(...pos);b.quaternion.setFromAxisAngle(new CANNON.Vec3(...axis),ang);world.addBody(b)}
+plane(mGround,[0,0,0],[1,0,0],-Math.PI/2);
+plane(mWall,[0,8,0],[1,0,0],Math.PI/2);
+/* round wall: 24 inward-facing planes */
+for(let i=0;i<24;i++){const t=i/24*Math.PI*2,nx=-Math.cos(t),nz=-Math.sin(t);plane(mWall,[R*Math.cos(t),0,R*Math.sin(t)],[0,1,0],Math.atan2(nx,nz))}
+
+/* click sound */
+let ac=null,lastClick=0;
+function click(vol){if(!ac)return;const t=ac.currentTime;if(t-lastClick<.025)return;lastClick=t;
+ const len=.05,buf=ac.createBuffer(1,Math.floor(ac.sampleRate*len),ac.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,4);
+ const src=ac.createBufferSource();src.buffer=buf;const f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=1800+Math.random()*1600;f.Q.value=2;
+ const gn=ac.createGain();gn.gain.value=vol*.9;src.connect(f).connect(gn).connect(ac.destination);src.start()}
+
+const dice=[0,1,2].map(i=>{
+ const mesh=new THREE.Mesh(dieGeo,mats);mesh.castShadow=true;scene.add(mesh);
+ const body=new CANNON.Body({mass:1,material:mDie,linearDamping:.08,angularDamping:.08,sleepSpeedLimit:.08,sleepTimeLimit:.25});
+ body.addShape(new CANNON.Box(new CANNON.Vec3(H,H,H)));
+ const a=i/3*Math.PI*2+.4;body.position.set(Math.cos(a)*1.35,H+1+i*.8,Math.sin(a)*1.35);randQuat(body.quaternion);world.addBody(body);
+ body.addEventListener('collide',e=>{const v=Math.abs(e.contact.getImpactVelocityAlongNormal());if(v>1.2)click(Math.min(1,v/16))});
+ return{mesh,body};
+});
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function randQuat(q){const u1=Math.random(),u2=Math.random()*2*Math.PI,u3=Math.random()*2*Math.PI,a=Math.sqrt(1-u1),b=Math.sqrt(u1);q.set(a*Math.sin(u2),a*Math.cos(u2),b*Math.sin(u3),b*Math.cos(u3))}
+const tmp=new CANNON.Vec3();
+function topFace(b){let best=-2,val=0;FACE_N.forEach((n,i)=>{b.quaternion.vmult(new CANNON.Vec3(...n),tmp);if(tmp.y>best){best=tmp.y;val=FACE_VAL[i]}});return{val,flat:best}}
+
+/* ===== game state ===== */
+const CHIPS=[[100,'#2a6fd6'],[500,'#7b2fb8'],[1000,'#1f1f1f'],[5000,'#c8891a']];
+const BETS={big:{n:'大',pay:1,win:(s,t)=>!t&&s>=11},small:{n:'小',pay:1,win:(s,t)=>!t&&s<=10},odd:{n:'單',pay:1,win:(s,t)=>!t&&s%2===1},even:{n:'雙',pay:1,win:(s,t)=>!t&&s%2===0},triple:{n:'任圍',pay:30,win:(s,t)=>t}};
+let st={bal:10000,hist:[]};
+try{const x=JSON.parse(localStorage.getItem('sicbo-macau')||'null');if(x&&typeof x.bal==='number'&&Array.isArray(x.hist))st=x}catch(e){}
+const save=()=>{try{localStorage.setItem('sicbo-macau',JSON.stringify(st))}catch(e){}};
+let chip=CHIPS[0][0],bets={},lastBets={},rolling=false,t0=0,still=0;
+const fmt=n=>n.toLocaleString('en-US');
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1800)}
+
+$('#chips').innerHTML=CHIPS.map(([v,c])=>`<button class="chip" style="--c:${c}" data-v="${v}" aria-pressed="${v===chip}">${v>=1000?v/1000+'K':v}</button>`).join('');
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;chip=+b.dataset.v;document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b))});
+
+function drawBets(){
+ document.querySelectorAll('.bet').forEach(el=>{const v=bets[el.dataset.k]||0,s=el.querySelector('.stake');s.textContent=v?(v>=1000?(v/1000)+'K':v):'';s.classList.toggle('on',!!v)});
+ $('#bal').textContent=fmt(st.bal);
+}
+$('#table').addEventListener('click',e=>{
+ const el=e.target.closest('.bet');if(!el||rolling)return;
+ if(st.bal<chip){toast('籌碼不足');return}
+ document.querySelectorAll('.bet.win').forEach(b=>b.classList.remove('win'));
+ st.bal-=chip;bets[el.dataset.k]=(bets[el.dataset.k]||0)+chip;save();drawBets();
+});
+$('#clear').addEventListener('click',()=>{if(rolling)return;for(const k in bets)st.bal+=bets[k];bets={};save();drawBets()});
+$('#again').addEventListener('click',()=>{
+ if(rolling)return;const need=Object.values(lastBets).reduce((a,b)=>a+b,0);
+ if(!need){toast('上一局沒有下注');return}
+ for(const k in bets)st.bal+=bets[k];
+ if(st.bal<need){bets={};drawBets();toast('籌碼不足');return}
+ st.bal-=need;bets={...lastBets};save();drawBets();
+});
+$('#reset').addEventListener('click',()=>{if(rolling)return;st={bal:10000,hist:[]};bets={};lastBets={};save();drawBets();renderStats();$('#res').className='';toast('已重置為 10,000 籌碼')});
+
+/* ===== roll ===== */
+const res=$('#res'),hint=$('#hint');
+function roll(){
+ if(rolling)return;
+ try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+ rolling=true;rollBtn.disabled=true;res.className='';hint.style.opacity=0;t0=performance.now();still=0;
+ document.querySelectorAll('.bet.win').forEach(b=>b.classList.remove('win'));
+ const a0=Math.random()*Math.PI*2;
+ dice.forEach((d,i)=>{const b=d.body,a=a0+(i-1)*.7,r=R-1.1;
+  b.position.set(Math.cos(a)*r,rnd(2.2,2.8)+i*1.8,Math.sin(a)*r);randQuat(b.quaternion);
+  const sp=rnd(12,17),tang=rnd(-.5,.5);
+  b.velocity.set(-Math.cos(a+tang)*sp,rnd(-1,3),-Math.sin(a+tang)*sp);
+  b.angularVelocity.set(rnd(-28,28),rnd(-28,28),rnd(-28,28));b.wakeUp()});
+}
+function check(){
+ const calm=dice.every(({body:b})=>b.sleepState===CANNON.Body.SLEEPING||(b.velocity.norm()<.06&&b.angularVelocity.norm()<.06));
+ still=calm?still+1:0;
+ if(still<15&&performance.now()-t0<9000)return;
+ const faces=dice.map(d=>topFace(d.body));
+ /* a die must lie flat on the felt: not tilted, not on top of another die */
+ const bad=dice.filter((d,i)=>faces[i].flat<.97||d.body.position.y>H*1.25);
+ if(bad.length){
+  bad.forEach(({body:b})=>{
+   let dx=b.position.x,dz=b.position.z;
+   dice.forEach(({body:o})=>{if(o!==b&&o.position.y<b.position.y){dx=b.position.x-o.position.x;dz=b.position.z-o.position.z}});
+   const l=Math.hypot(dx,dz)||1;let vx=dx/l,vz=dz/l;
+   /* keep the push pointing inside the dish */
+   if(Math.hypot(b.position.x+vx,b.position.z+vz)>R-H){vx=-b.position.x/(Math.hypot(b.position.x,b.position.z)||1);vz=-b.position.z/(Math.hypot(b.position.x,b.position.z)||1)}
+   b.wakeUp();b.velocity.set(vx*rnd(3,4.5),rnd(3,5),vz*rnd(3,4.5));b.angularVelocity.set(rnd(-8,8),rnd(-8,8),rnd(-8,8))});
+  still=0;t0=performance.now();return;
+ }
+ rolling=false;rollBtn.disabled=false;settle(faces.map(f=>f.val));
+}
+const LABEL={big:'大',small:'小',triple:'豹子'};
+const kind=v=>v[0]===v[1]&&v[1]===v[2]?'triple':(v[0]+v[1]+v[2]>=11?'big':'small');
+function settle(v){
+ const sum=v[0]+v[1]+v[2],tri=kind(v)==='triple',k=kind(v);
+ let staked=0,back=0;
+ for(const key in BETS){const el=$('#b-'+key);if(BETS[key].win(sum,tri))el.classList.add('win');
+  const s=bets[key]||0;staked+=s;if(s&&BETS[key].win(sum,tri))back+=s*(BETS[key].pay+1)}
+ st.bal+=back;
+ if(staked)lastBets={...bets};bets={};
+ st.hist.push(v);if(st.hist.length>2000)st.hist.splice(0,st.hist.length-2000);save();
+ $('#rc').textContent=LABEL[k];
+ $('#rs').textContent=`${v.join(' + ')} = ${sum}${tri?'':' · '+(sum%2?'單':'雙')}`;
+ const net=back-staked,rw=$('#rw');
+ rw.textContent=staked?(net>0?`贏 +${fmt(net)}`:net<0?`輸 ${fmt(net)}`:'打和'):'';
+ rw.style.color=net>0?'var(--gold)':'var(--mute)';
+ res.className='on '+k;
+ drawBets();renderStats();
+ if(st.bal<100&&!Object.keys(bets).length)setTimeout(()=>toast('籌碼用完了，可在下方重置'),1200);
+}
+const FACE='⚀⚁⚂⚃⚄⚅';
+const THEORY={big:105/216,small:105/216,triple:6/216},COLOR={big:'var(--big)',small:'var(--small)',triple:'var(--gold)'};
+function renderStats(){
+ const n=st.hist.length,c={big:0,small:0,triple:0};st.hist.forEach(v=>c[kind(v)]++);
+ $('#n').textContent=`（共 ${fmt(n)} 局）`;
+ $('#stats').innerHTML=['big','small','triple'].map(k=>{const p=n?c[k]/n:0;return`<div class="row"><b style="color:${COLOR[k]}">${LABEL[k][0]}</b><div class="track"><div class="fill" style="width:${p*100}%;background:${COLOR[k]}"></div><div class="mark" style="left:${THEORY[k]*100}%"></div></div><small>${fmt(c[k])} 次 · ${(p*100).toFixed(1)}%｜理論 ${(THEORY[k]*100).toFixed(1)}%</small></div>`}).join('');
+ const road=$('#road');
+ road.innerHTML=n?st.hist.slice(-40).map(v=>{const k=kind(v),s=v[0]+v[1]+v[2];return`<div><div class="d">${v.map(x=>FACE[x-1]).join('')}</div><div class="s ${k}">${s}</div><div class="k ${k}">${k==='triple'?'豹':LABEL[k]}</div></div>`}).join(''):'<div class="empty">還沒有開過骰</div>';
+ road.scrollLeft=road.scrollWidth;
+}
+drawBets();renderStats();
+
+rollBtn.addEventListener('click',roll);
+stage.addEventListener('click',roll);
+stage.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();roll()}});
+
+/* camera: fit the round dish to the stage */
+function fit(){
+ const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;
+ const r=R+RIM+.25,tan=Math.tan(cam.fov*Math.PI/360);
+ const dist=Math.max(r/tan,r/(tan*cam.aspect))*1.02+1.2;
+ const dir=new THREE.Vector3(0,1,.2).normalize();
+ cam.position.copy(dir.multiplyScalar(dist));cam.lookAt(0,.2,0);cam.updateProjectionMatrix();
+}
+const ro=new ResizeObserver(fit);ro.observe(stage);fit();
+
+let last=performance.now(),acc=0;const DT=1/120;
+function loop(now){
+ acc+=Math.min(.1,(now-last)/1000);last=now;
+ while(acc>=DT){world.step(DT);acc-=DT}
+ dice.forEach(({mesh,body})=>{mesh.position.copy(body.position);mesh.quaternion.copy(body.quaternion)});
+ if(rolling)check();
+ renderer.render(scene,cam);requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+window.__dice={isRolling:()=>rolling};
+}
+</script>
+</body>
+</html>
