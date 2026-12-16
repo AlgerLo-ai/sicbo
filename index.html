@@ -76,6 +76,31 @@ h2{font:900 20px "Noto Serif TC",serif;color:var(--gold);margin:0 0 10px}
 .row small{grid-column:2;color:var(--mute);margin-top:-4px}
 .card p{margin:6px 0;color:var(--mute);font-size:15px}
 .card p strong{color:var(--ink)}
+
+.acts2{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.modal{position:fixed;inset:0;z-index:10;background:#000b;display:grid;place-items:center;padding:16px}
+.modal[hidden]{display:none}
+.box{width:min(520px,100%);max-height:86svh;display:flex;flex-direction:column;background:#22070b;border:2px solid var(--gold2);border-radius:18px;padding:16px;box-shadow:0 20px 60px #000}
+.box h2{margin:0}
+.mhead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.x{min-height:40px}
+.msum{color:var(--mute);font-size:15px;margin:8px 0 10px}
+.hlist{overflow-y:auto;border-top:1px solid var(--line)}
+.hrow{display:grid;grid-template-columns:3.4em 4.6em 2.4em 2.6em minmax(0,1fr);gap:6px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;font-size:15px}
+.hrow .no{color:var(--mute);font-size:13px}
+.hrow .dd{font-size:20px;letter-spacing:1px;line-height:1}
+.hrow .sm{font-weight:800;text-align:end}
+.hrow .kk{font:900 18px "Noto Serif TC",serif;text-align:center}
+.hrow .nt{text-align:end;color:var(--mute)}
+.hrow .nt.w{color:var(--gold)}
+.lbl{font-weight:700;margin-top:4px}
+#initIn{font:800 22px system-ui;min-height:52px;margin-top:6px;padding:0 14px;border-radius:12px;border:2px solid var(--gold2);background:#0006;color:var(--gold);width:100%;font-variant-numeric:tabular-nums}
+#initIn:focus{outline:none;border-color:var(--gold)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.presets .btn{min-height:40px;font-size:14px}
+.err{color:var(--big);min-height:1.4em;margin:8px 0 0;font-size:14px}
+.mfoot{display:flex;justify-content:flex-end;gap:10px;margin-top:8px}
+.btn.ok{background:linear-gradient(#ffe08a,#d9a531);color:#4a1a00;border:0}
 #toast{position:fixed;left:50%;top:72px;z-index:5;transform:translateX(-50%);background:#000d;border:1px solid var(--gold2);padding:10px 18px;border-radius:99px;opacity:0;transition:opacity .3s;pointer-events:none}
 #toast.on{opacity:1}
 @media(max-width:640px){
@@ -135,6 +160,7 @@ h2{font:900 20px "Noto Serif TC",serif;color:var(--gold);margin:0 0 10px}
 <div class="card">
 <h2>路單</h2>
 <div id="road"></div>
+<div class="acts2"><button class="btn" id="histBtn">擲骰記錄</button><button class="btn" id="reset">重置記錄</button></div>
 </div>
 
 <div class="grid2">
@@ -143,17 +169,23 @@ h2{font:900 20px "Noto Serif TC",serif;color:var(--gold);margin:0 0 10px}
 <div id="stats"></div>
 <p>白線是理論機率；開越多局，色條越貼近白線。</p>
 </div>
-<div class="card">
-<h2>規則（澳門骰寶）</h2>
-<p><strong>小</strong>：總和 4–10；<strong>大</strong>：總和 11–17，皆 1 賠 1。</p>
-<p><strong>單 / 雙</strong>：總和為奇數或偶數，1 賠 1。</p>
-<p><strong>豹子</strong>（三顆相同）出現時，大、小、單、雙全部通殺；押<strong>任圍</strong>則 1 賠 30。</p>
-<p>216 種組合中：大 105（48.61%）、小 105（48.61%）、豹子 6（2.78%）。點數完全由物理模擬中骰子停下的姿態決定，程式不另外抽籤。</p>
-<p>籌碼為遊戲點數，只存在你的瀏覽器。<button class="btn" id="reset" style="min-height:36px;font-size:14px;margin-inline-start:6px">重置籌碼與紀錄</button></p>
-</div>
 </div>
 </main>
 <div id="toast"></div>
+<div class="modal" id="mHist" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="mHistT">
+<div class="mhead"><h2 id="mHistT">擲骰記錄</h2><button class="btn x" data-close>關閉</button></div>
+<p id="histSum" class="msum"></p>
+<div class="hlist" id="hlist"></div>
+</div></div>
+<div class="modal" id="mReset" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="mResetT">
+<h2 id="mResetT">重置記錄</h2>
+<p class="msum">清除所有擲骰記錄、路單與統計，並以下面的籌碼重新開始。</p>
+<label for="initIn" class="lbl">初始籌碼</label>
+<input id="initIn" type="text" inputmode="numeric" autocomplete="off">
+<div class="presets" id="presets"></div>
+<p class="err" id="initErr"></p>
+<div class="mfoot"><button class="btn" data-close>取消</button><button class="btn ok" id="resetOk">確定重置</button></div>
+</div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
@@ -265,7 +297,9 @@ function pickVoice(){const vs=window.speechSynthesis?speechSynthesis.getVoices()
  return vs.find(v=>/zh[-_]TW/i.test(v.lang))||vs.find(v=>/zh[-_]HK/i.test(v.lang))||vs.find(v=>/^zh/i.test(v.lang))||vs.find(v=>/^yue/i.test(v.lang))}
 if(window.speechSynthesis){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices()}
 function say(text){
- if(!soundOn||!window.speechSynthesis)return;
+ if(!soundOn)return;
+ if(window.AndroidTTS){try{AndroidTTS.speak(text)}catch(e){}return} /* inside the Android app */
+ if(!window.speechSynthesis)return;
  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);const v=pickVoice();if(v)u.voice=v;u.lang=v?v.lang:'zh-TW';u.rate=.95;speechSynthesis.speak(u)}catch(e){}
 }
 function click(vol){if(!ac||!soundOn)return;const t=ac.currentTime;if(t-lastClick<.025)return;lastClick=t;
@@ -334,7 +368,36 @@ $('#again').addEventListener('click',()=>{
  if(st.bal<need){bets={};drawBets();toast('籌碼不足');return}
  st.bal-=need;bets={...lastBets};save();drawBets();
 });
-$('#reset').addEventListener('click',()=>{if(rolling)return;st={bal:10000,hist:[]};bets={};lastBets={};save();drawBets();renderStats();$('#res').className='';toast('已重置為 10,000 籌碼')});
+/* ===== dialogs ===== */
+let lastFocus=null;
+function openM(id){lastFocus=document.activeElement;const m=$(id);m.hidden=false;(m.querySelector('input')||m.querySelector('[data-close]')).focus()}
+function closeM(m){m.hidden=true;if(lastFocus)lastFocus.focus()}
+document.querySelectorAll('.modal').forEach(m=>{
+ m.addEventListener('click',e=>{if(e.target===m||e.target.closest('[data-close]'))closeM(m)});
+ m.addEventListener('keydown',e=>{if(e.key==='Escape')closeM(m)});
+});
+$('#histBtn').addEventListener('click',()=>{
+ const n=st.hist.length;let staked=0,net=0;st.hist.forEach(h=>{if(!Array.isArray(h)){staked+=h.s||0;net+=h.n||0}});
+ $('#histSum').textContent=n?`共 ${fmt(n)} 局 · 總下注 ${fmt(staked)} · 總輸贏 ${net>0?'+':''}${fmt(net)}${n>300?' · 顯示最近 300 局':''}`:'還沒有擲骰記錄';
+ const rows=[];for(let i=n-1;i>=Math.max(0,n-300);i--){const h=st.hist[i],v=V(h),k=kind(v),s=v[0]+v[1]+v[2],o=Array.isArray(h)?null:h;
+  const nt=!o||!o.s?'未下注':(o.n>0?'+'+fmt(o.n):o.n<0?fmt(o.n):'打和');
+  rows.push(`<div class="hrow"><span class="no">#${i+1}</span><span class="dd">${v.map(x=>FACE[x-1]).join('')}</span><span class="sm ${k}">${s}</span><span class="kk ${k}">${k==='triple'?'豹':LABEL[k]}</span><span class="nt${o&&o.n>0?' w':''}">${nt}</span></div>`)}
+ $('#hlist').innerHTML=rows.join('');
+ openM('#mHist');
+});
+const PRESETS=[1000,10000,50000,100000,1000000];
+$('#presets').innerHTML=PRESETS.map(v=>`<button class="btn" data-v="${v}">${fmt(v)}</button>`).join('');
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){$('#initIn').value=fmt(+b.dataset.v);$('#initErr').textContent=''}});
+$('#reset').addEventListener('click',()=>{if(rolling)return;$('#initIn').value=fmt(st.init||10000);$('#initErr').textContent='';openM('#mReset');$('#initIn').select()});
+function doReset(){
+ const x=Number(String($('#initIn').value).replace(/[,，\s]/g,''));
+ if(!Number.isInteger(x)||x<100||x>100000000){$('#initErr').textContent='請輸入 100 到 100,000,000 之間的整數';return}
+ st={bal:x,hist:[],init:x};bets={};lastBets={};save();drawBets();renderStats();$('#res').className='';
+ document.querySelectorAll('.bet.win').forEach(b=>b.classList.remove('win'));
+ closeM($('#mReset'));toast(`已重置，初始籌碼 ${fmt(x)}`);
+}
+$('#resetOk').addEventListener('click',doReset);
+$('#initIn').addEventListener('keydown',e=>{if(e.key==='Enter')doReset()});
 
 /* ===== roll ===== */
 const res=$('#res'),hint=$('#hint');
@@ -409,6 +472,7 @@ function check(){
 }
 const LABEL={big:'大',small:'小',triple:'豹子'};
 const kind=v=>v[0]===v[1]&&v[1]===v[2]?'triple':(v[0]+v[1]+v[2]>=11?'big':'small');
+const V=h=>Array.isArray(h)?h:h.v; /* records: {v:[a,b,c],s:stake,n:net}; older ones are plain arrays */
 function settle(v){
  const sum=v[0]+v[1]+v[2],tri=kind(v)==='triple',k=kind(v);
  let staked=0,back=0;
@@ -416,7 +480,7 @@ function settle(v){
   const s=bets[key]||0;staked+=s;if(s&&BETS[key].win(sum,tri))back+=s*(BETS[key].pay+1)}
  st.bal+=back;
  if(staked)lastBets={...bets};bets={};
- st.hist.push(v);if(st.hist.length>2000)st.hist.splice(0,st.hist.length-2000);save();
+ st.hist.push({v,s:staked,n:back-staked});if(st.hist.length>2000)st.hist.splice(0,st.hist.length-2000);save();
  $('#rc').textContent=LABEL[k];
  $('#rs').textContent=`${v.join(' + ')} = ${sum}${tri?'':' · '+(sum%2?'單':'雙')}`;
  const net=back-staked,rw=$('#rw');
@@ -425,16 +489,16 @@ function settle(v){
  res.className='on '+k;
  say(tri?`三個${v[0]}，豹子`:`${sum}點，${LABEL[k]}`);
  drawBets();renderStats();
- if(st.bal<100&&!Object.keys(bets).length)setTimeout(()=>toast('籌碼用完了，可在下方重置'),1200);
+ if(st.bal<100&&!Object.keys(bets).length)setTimeout(()=>toast('籌碼用完了，可按「重置記錄」重新開始'),1200);
 }
 const FACE='⚀⚁⚂⚃⚄⚅';
 const THEORY={big:105/216,small:105/216,triple:6/216},COLOR={big:'var(--big)',small:'var(--small)',triple:'var(--gold)'};
 function renderStats(){
- const n=st.hist.length,c={big:0,small:0,triple:0};st.hist.forEach(v=>c[kind(v)]++);
+ const n=st.hist.length,c={big:0,small:0,triple:0};st.hist.forEach(h=>c[kind(V(h))]++);
  $('#n').textContent=`（共 ${fmt(n)} 局）`;
  $('#stats').innerHTML=['big','small','triple'].map(k=>{const p=n?c[k]/n:0;return`<div class="row"><b style="color:${COLOR[k]}">${LABEL[k][0]}</b><div class="track"><div class="fill" style="width:${p*100}%;background:${COLOR[k]}"></div><div class="mark" style="left:${THEORY[k]*100}%"></div></div><small>${fmt(c[k])} 次 · ${(p*100).toFixed(1)}%｜理論 ${(THEORY[k]*100).toFixed(1)}%</small></div>`}).join('');
  const road=$('#road');
- road.innerHTML=n?st.hist.slice(-40).map(v=>{const k=kind(v),s=v[0]+v[1]+v[2];return`<div><div class="d">${v.map(x=>FACE[x-1]).join('')}</div><div class="s ${k}">${s}</div><div class="k ${k}">${k==='triple'?'豹':LABEL[k]}</div></div>`}).join(''):'<div class="empty">還沒有開過骰</div>';
+ road.innerHTML=n?st.hist.slice(-40).map(h=>{const v=V(h),k=kind(v),s=v[0]+v[1]+v[2];return`<div><div class="d">${v.map(x=>FACE[x-1]).join('')}</div><div class="s ${k}">${s}</div><div class="k ${k}">${k==='triple'?'豹':LABEL[k]}</div></div>`}).join(''):'<div class="empty">還沒有開過骰</div>';
  road.scrollLeft=road.scrollWidth;
 }
 drawBets();renderStats();
