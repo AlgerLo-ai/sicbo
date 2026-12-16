@@ -423,7 +423,7 @@ function roll(){
  initAudio();
  rolling=true;rollBtn.disabled=true;res.className='';hint.style.opacity=0;t0=performance.now();still=0;
  document.querySelectorAll('.bet.win').forEach(b=>b.classList.remove('win'));
- phase='throw';shakeN=0;
+ phase='throw';pins.fill(null);hand.visible=false;
  const a0=Math.random()*Math.PI*2;
  dice.forEach((d,i)=>{const b=d.body,a=a0+(i-1)*.7,r=R-1.1;
   b.position.set(Math.cos(a)*r,rnd(2.2,2.8)+i*1.8,Math.sin(a)*r);randQuat(b.quaternion);
@@ -431,61 +431,91 @@ function roll(){
   b.velocity.set(-Math.cos(a+tang)*sp,rnd(-1,3),-Math.sin(a+tang)*sp);
   b.angularVelocity.set(rnd(-28,28),rnd(-28,28),rnd(-28,28));b.wakeUp()});
 }
-/* ===== final 2-second vibration =====
-   Dice lying flat on the felt are pinned: they shake with the dish but keep their exact pose,
-   so their points cannot change. Only a die on top of another, or leaning, is shaken loose. */
-let phase='idle',shakeT0=0,shakeEnd=0,shakeN=0;const nextKick=[0,0,0],pins=[null,null,null];
+/* ===== after the throw: 1-second vibration, then the dealer =====
+   Once the dice come to rest they are all pinned: the vibration is only for show and can
+   no longer change any number. A die that ended on top of another, or leaning, is lifted by
+   the dealer's hand, turned flat with the same face up and set down on free felt. */
+let phase='idle',shakeT0=0,shakeEnd=0;const pins=[null,null,null];
 const isGood=b=>topFace(b).flat>=.99&&b.position.y<=H*1.04;
+function pinAll(){dice.forEach(({body:b},i)=>{pins[i]={p:b.position.clone(),q:b.quaternion.clone()};b.velocity.setZero();b.angularVelocity.setZero()})}
 function shake(sec){
  buzz(Math.round(sec*1000)); /* the phone vibrates together with the dish */
- const now=performance.now()/1000;shakeT0=now;shakeEnd=now+sec;phase='shake';shakeN++;
- dice.forEach(({body:b},i)=>{
-  if(isGood(b)){pins[i]={p:b.position.clone(),q:b.quaternion.clone()};b.velocity.setZero();b.angularVelocity.setZero()}
-  else{pins[i]=null;b.wakeUp();nextKick[i]=0}
- });
+ const now=performance.now()/1000;shakeT0=now;shakeEnd=now+sec;phase='shake';pinAll();
 }
 function shakeAmp(){const now=performance.now()/1000;if(now>=shakeEnd)return 0;return Math.min(1,(now-shakeT0)/.15,(shakeEnd-now)/.3)}
 function vibrate(simT){
  const amp=shakeAmp();
  plat.position.set(amp?rnd(-.02,.02)*amp:0,amp?Math.sin(simT*2*Math.PI*28)*.04*amp:0,amp?rnd(-.02,.02)*amp:0);
- if(!amp)return;
- dice.forEach(({body:b},i)=>{
-  if(pins[i]||simT<nextKick[i]||b.velocity.norm()>1.2)return;
-  if(isGood(b))return; /* already shaken down flat: leave it */
-  nextKick[i]=simT+rnd(.18,.3);b.wakeUp();
-  let dx=0,dz=0;
-  if(b.position.y>H*1.25){ /* sitting on another die: push it off, away from the die below */
-   dice.forEach(({body:o})=>{if(o!==b&&o.position.y<b.position.y){dx+=b.position.x-o.position.x;dz+=b.position.z-o.position.z}});
-  }
-  if(!dx&&!dz){dx=-b.position.x;dz=-b.position.z} /* leaning on the wall: towards the middle */
-  const l=Math.hypot(dx,dz)||1;
-  b.velocity.set(dx/l*rnd(2.2,3.2),rnd(2,3.2),dz/l*rnd(2.2,3.2));
-  b.angularVelocity.set(rnd(-7,7),rnd(-3,3),rnd(-7,7));
- });
-}
-function redrop(b){
- const others=dice.map(d=>d.body).filter(o=>o!==b),lim=R-S*.9;let x=0,z=0;
- for(let t=0;t<80;t++){const a=Math.random()*Math.PI*2,rr=Math.sqrt(Math.random())*lim;x=Math.cos(a)*rr;z=Math.sin(a)*rr;
-  if(others.every(o=>Math.hypot(o.position.x-x,o.position.z-z)>S*1.75))break}
- b.position.set(x,H+rnd(.9,1.3),z);randQuat(b.quaternion);
- b.velocity.set(rnd(-.5,.5),0,rnd(-.5,.5));b.angularVelocity.set(rnd(-6,6),rnd(-6,6),rnd(-6,6));b.wakeUp();
 }
 function holdPins(){dice.forEach(({body:b},i)=>{const p=pins[i];if(!p)return;b.position.copy(p.p);b.quaternion.copy(p.q);b.velocity.setZero();b.angularVelocity.setZero()})}
+
+/* dealer's white-gloved hand: origin is the point between the fingertips */
+const glove=new THREE.MeshStandardMaterial({color:'#f6f3ec',roughness:.55});
+const hand=new THREE.Group();hand.visible=false;scene.add(hand);
+{const palm=new THREE.Mesh(new THREE.SphereGeometry(.5,24,16),glove);palm.scale.set(1.3,.45,1.1);palm.position.y=H+.5;palm.castShadow=true;hand.add(palm);
+ const dir=new THREE.Vector3(0,1.1,-1).normalize(); /* the dealer reaches in from the far side of the table */
+ const arm=new THREE.Mesh(new THREE.CylinderGeometry(.3,.38,6,20),new THREE.MeshStandardMaterial({color:'#151012',roughness:.5}));
+ arm.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);arm.position.copy(dir.clone().multiplyScalar(3.4)).add(palm.position);arm.castShadow=true;hand.add(arm);
+ const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.2,20),gold);cuff.quaternion.copy(arm.quaternion);cuff.position.copy(dir.clone().multiplyScalar(.55)).add(palm.position);hand.add(cuff);
+}
+const LEN=H+.45,fingers=[];
+function finger(x,z,side){const g=new THREE.Group(),c=new THREE.Mesh(new THREE.CylinderGeometry(.12,.11,LEN,12),glove),t=new THREE.Mesh(new THREE.SphereGeometry(.115,12,8),glove);
+ c.position.y=-LEN/2;t.position.y=-LEN;c.castShadow=true;g.add(c,t);g.position.set(x,LEN,z);g.userData.side=side;hand.add(g);fingers.push(g)}
+finger(-.6,0,-1);[-.3,0,.3].forEach(z=>finger(.6,z,1));
+function grip(k){ /* k=0 open, 1 closed on the die */
+ const sx=(H+.12+(1-k)*.35-.6)/LEN;fingers.forEach(f=>{f.rotation.z=f.userData.side*Math.asin(sx)})}
+const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+let dl=null;
+const SEG=3.1;
+function startDealer(list){
+ phase='dealer';dl={t0:performance.now()/1000,items:list.map(d=>({i:dice.indexOf(d)})),done:false};
+ hint.textContent='荷官整理骰子…';hint.style.opacity=1;
+}
+function prepare(it){
+ const pin=pins[it.i],q0=new THREE.Quaternion(pin.q.x,pin.q.y,pin.q.z,pin.q.w);
+ let best=-2,w=null;FACE_N.forEach(n=>{const v=V3(...n).applyQuaternion(q0);if(v.y>best){best=v.y;w=v}});
+ it.q0=q0;it.qF=new THREE.Quaternion().setFromUnitVectors(w,V3(0,1,0)).multiply(q0); /* same face up, lying flat */
+ it.p0=V3(pin.p.x,pin.p.y,pin.p.z);
+ const others=pins.filter((p,k)=>k!==it.i).map(p=>p.p),lim=R-S*.9;let x=0,z=0,ok=false;
+ for(let t=0;t<200&&!ok;t++){const a=Math.random()*Math.PI*2,rr=Math.sqrt(Math.random())*lim;x=Math.cos(a)*rr;z=Math.sin(a)*rr;ok=others.every(o=>Math.hypot(o.x-x,o.z-z)>S*1.6)}
+ it.p1=V3(x,H,z);it.ready=true;
+}
+function setPin(i,p,q){pins[i].p.set(p.x,p.y,p.z);pins[i].q.set(q.x,q.y,q.z,q.w)}
+function dealerStep(){
+ const t=(performance.now()/1000-dl.t0)*1.3,n=dl.items.length,LIFT=2.4,away=V3(0,6,-(R+5));
+ /* the glass dome lifts off first and goes back at the end */
+ const tEnd=.5+n*SEG,fade=ease(Math.min(t/.5,1,(tEnd+.5-t)/.5));
+ dome.material.opacity=.07*(1-fade);domeRim.material.opacity=.35*(1-fade);dome.visible=domeRim.visible=fade<.99;
+ const tt=t-.5,idx=Math.floor(tt/SEG);
+ if(tt<0||idx>=n){hand.visible=false;if(t>=tEnd+.5){dome.material.opacity=.07;domeRim.material.opacity=.35;dome.visible=domeRim.visible=true;dl.done=true}return}
+ const it=dl.items[idx];if(!it.ready)prepare(it);
+ const L=tt-idx*SEG,hp=new THREE.Vector3();let k=0,carry=null;
+ const above0=V3(it.p0.x,it.p0.y+1.8,it.p0.z),up0=V3(it.p0.x,LIFT,it.p0.z),up1=V3(it.p1.x,LIFT,it.p1.z);
+ if(L<.6)hp.lerpVectors(away,above0,ease(L/.6));
+ else if(L<.9)hp.lerpVectors(above0,it.p0,ease((L-.6)/.3));
+ else if(L<1.1){hp.copy(it.p0);k=ease((L-.9)/.2)}
+ else if(L<1.5){k=1;hp.lerpVectors(it.p0,up0,ease((L-1.1)/.4));carry=new THREE.Quaternion().slerpQuaternions(it.q0,it.qF,ease((L-1.1)/.4))}
+ else if(L<2.1){k=1;hp.lerpVectors(up0,up1,ease((L-1.5)/.6));carry=it.qF}
+ else if(L<2.4){k=1;hp.lerpVectors(up1,it.p1,ease((L-2.1)/.3));carry=it.qF}
+ else if(L<2.6){hp.copy(it.p1);k=1-ease((L-2.4)/.2);if(!it.clicked){it.clicked=true;click(.5);buzz(25)}}
+ else hp.lerpVectors(it.p1,away,ease((L-2.6)/.5));
+ if(L>=2.4)setPin(it.i,it.p1,it.qF);else if(carry)setPin(it.i,hp,carry);
+ hand.visible=true;hand.position.copy(hp);grip(k);
+}
 function check(){
- if(phase==='shake'&&shakeAmp()>0){still=0;t0=performance.now();return}
- const calm=dice.every(({body:b},i)=>pins[i]||b.sleepState===CANNON.Body.SLEEPING||(b.velocity.norm()<.06&&b.angularVelocity.norm()<.06));
- still=calm?still+1:0;
- if(still<15&&performance.now()-t0<9000)return;
- if(phase==='throw'){shake(1);return} /* every round ends with a 1-second vibration */
- pins.fill(null);
- const bad=dice.filter(({body:b})=>!isGood(b));
- if(bad.length){
-  /* the vibration did not free it (wedged against a die or the wall): lift it and drop it
-     again onto an empty patch of felt, like a dealer would; the flat dice stay pinned */
-  bad.forEach(({body:b})=>redrop(b));
-  shake(1);return;
+ if(phase==='shake'&&shakeAmp()>0)return;
+ if(phase==='dealer'){dealerStep();if(!dl.done)return;phase='checked'}
+ if(phase==='throw'){
+  const calm=dice.every(({body:b})=>b.sleepState===CANNON.Body.SLEEPING||(b.velocity.norm()<.06&&b.angularVelocity.norm()<.06));
+  still=calm?still+1:0;
+  if(still<15&&performance.now()-t0<9000)return;
+  shake(1);return; /* every round ends with a 1-second vibration (dice pinned) */
  }
- phase='idle';rolling=false;rollBtn.disabled=false;settle(dice.map(d=>topFace(d.body).val));
+ const bad=dice.filter(({body:b})=>!isGood(b));
+ if(bad.length){startDealer(bad);return}
+ hint.style.opacity=0;
+ pins.fill(null);phase='idle';rolling=false;rollBtn.disabled=false;settle(dice.map(d=>topFace(d.body).val));
 }
 const LABEL={big:'大',small:'小',triple:'豹子'};
 const kind=v=>v[0]===v[1]&&v[1]===v[2]?'triple':(v[0]+v[1]+v[2]>=11?'big':'small');
