@@ -3,6 +3,7 @@ package com.algerlo.sicbo;
 import android.app.Activity;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Vibrator;
 import android.speech.tts.TextToSpeech;
 import android.view.View;
 import android.view.Window;
@@ -62,10 +63,18 @@ public class MainActivity extends Activity {
         public void speak(String text) {
             if (ttsReady && text != null) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "sicbo");
         }
+        /* phone vibration in step with the dish; 0 stops it */
+        @JavascriptInterface
+        public void vibrate(int ms) {
+            Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+            if (v == null || !v.hasVibrator()) return;
+            if (ms <= 0) v.cancel(); else v.vibrate(Math.min(ms, 5000));
+        }
     }
 
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
-    @Override protected void onPause() { super.onPause(); web.onPause(); if (tts != null) tts.stop(); }
+    @Override protected void onPause() { super.onPause(); web.onPause(); if (tts != null) tts.stop();
+        Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE); if (v != null) v.cancel(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); }
     @Override protected void onDestroy() { if (tts != null) tts.shutdown(); web.destroy(); super.onDestroy(); }
 }
