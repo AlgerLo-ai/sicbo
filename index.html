@@ -113,7 +113,7 @@ h2{font:900 20px "Noto Serif TC",serif;color:var(--gold);margin:0 0 10px}
 <div id="stage" role="button" tabindex="0" aria-label="開骰">
 <canvas id="cv"></canvas>
 <div id="res" aria-live="polite"><div><b id="rc"></b><span id="rs"></span><em id="rw"></em></div></div>
-<div id="hint">先選籌碼並押注，再按「開骰」震盅</div>
+<div id="hint">先選籌碼並押注，再按「開骰」</div>
 </div>
 
 <div id="table">
@@ -321,35 +321,55 @@ function roll(){
  initAudio();
  rolling=true;rollBtn.disabled=true;res.className='';hint.style.opacity=0;t0=performance.now();still=0;
  document.querySelectorAll('.bet.win').forEach(b=>b.classList.remove('win'));
- shake(rnd(2.3,2.9));
+ phase='throw';
+ const a0=Math.random()*Math.PI*2;
+ dice.forEach((d,i)=>{const b=d.body,a=a0+(i-1)*.7,r=R-1.1;
+  b.position.set(Math.cos(a)*r,rnd(2.2,2.8)+i*1.8,Math.sin(a)*r);randQuat(b.quaternion);
+  const sp=rnd(12,17),tang=rnd(-.5,.5);
+  b.velocity.set(-Math.cos(a+tang)*sp,rnd(-1,3),-Math.sin(a+tang)*sp);
+  b.angularVelocity.set(rnd(-28,28),rnd(-28,28),rnd(-28,28));b.wakeUp()});
 }
-/* ===== vibrating platform: the dish shakes, the dice jump and tumble ===== */
-let shakeT0=0,shakeEnd=0;const nextKick=[0,0,0];
-function shake(sec){const now=performance.now()/1000;shakeT0=now;shakeEnd=now+sec;dice.forEach(d=>d.body.wakeUp())}
-function shakeAmp(){const now=performance.now()/1000;if(now>=shakeEnd)return 0;return Math.min(1,(now-shakeT0)/.15,(shakeEnd-now)/.35)}
-function vibrate(simT){
- const amp=shakeAmp();
- plat.position.set(amp?rnd(-.025,.025)*amp:0,amp?Math.sin(simT*2*Math.PI*28)*.045*amp:0,amp?rnd(-.025,.025)*amp:0);
- if(!amp)return;
+/* ===== final 2-second vibration =====
+   Dice lying flat on the felt are pinned: they shake with the dish but keep their exact pose,
+   so their points cannot change. Only a die on top of another, or leaning, is shaken loose. */
+let phase='idle',shakeT0=0,shakeEnd=0;const nextKick=[0,0,0],pins=[null,null,null];
+const isGood=b=>topFace(b).flat>=.97&&b.position.y<=H*1.25;
+function shake(sec){
+ const now=performance.now()/1000;shakeT0=now;shakeEnd=now+sec;phase='shake';
  dice.forEach(({body:b},i)=>{
-  if(simT<nextKick[i]||b.position.y>H*1.8||b.velocity.y>1)return; /* only dice sitting on the felt get kicked; a die on top falls when the one below jumps */
-  nextKick[i]=simT+rnd(.05,.13);b.wakeUp();
-  b.velocity.set(b.velocity.x*.6+rnd(-1.6,1.6),rnd(3.5,7.5)*amp,b.velocity.z*.6+rnd(-1.6,1.6));
-  b.angularVelocity.set(b.angularVelocity.x*.5+rnd(-14,14)*amp,b.angularVelocity.y*.5+rnd(-6,6)*amp,b.angularVelocity.z*.5+rnd(-14,14)*amp);
+  if(isGood(b)){pins[i]={p:b.position.clone(),q:b.quaternion.clone()};b.velocity.setZero();b.angularVelocity.setZero()}
+  else{pins[i]=null;b.wakeUp();nextKick[i]=0}
  });
 }
+function shakeAmp(){const now=performance.now()/1000;if(now>=shakeEnd)return 0;return Math.min(1,(now-shakeT0)/.15,(shakeEnd-now)/.3)}
+function vibrate(simT){
+ const amp=shakeAmp();
+ plat.position.set(amp?rnd(-.02,.02)*amp:0,amp?Math.sin(simT*2*Math.PI*28)*.04*amp:0,amp?rnd(-.02,.02)*amp:0);
+ if(!amp)return;
+ dice.forEach(({body:b},i)=>{
+  if(pins[i]||simT<nextKick[i]||b.velocity.norm()>1.2)return;
+  if(isGood(b))return; /* already shaken down flat: leave it */
+  nextKick[i]=simT+rnd(.18,.3);b.wakeUp();
+  let dx=0,dz=0;
+  if(b.position.y>H*1.25){ /* sitting on another die: push it off, away from the die below */
+   dice.forEach(({body:o})=>{if(o!==b&&o.position.y<b.position.y){dx+=b.position.x-o.position.x;dz+=b.position.z-o.position.z}});
+  }
+  if(!dx&&!dz){dx=-b.position.x;dz=-b.position.z} /* leaning on the wall: towards the middle */
+  const l=Math.hypot(dx,dz)||1;
+  b.velocity.set(dx/l*rnd(2.2,3.2),rnd(2,3.2),dz/l*rnd(2.2,3.2));
+  b.angularVelocity.set(rnd(-7,7),rnd(-3,3),rnd(-7,7));
+ });
+}
+function holdPins(){dice.forEach(({body:b},i)=>{const p=pins[i];if(!p)return;b.position.copy(p.p);b.quaternion.copy(p.q);b.velocity.setZero();b.angularVelocity.setZero()})}
 function check(){
- if(shakeAmp()>0){still=0;t0=performance.now();return}
- const calm=dice.every(({body:b})=>b.sleepState===CANNON.Body.SLEEPING||(b.velocity.norm()<.06&&b.angularVelocity.norm()<.06));
+ if(phase==='shake'&&shakeAmp()>0){still=0;t0=performance.now();return}
+ const calm=dice.every(({body:b},i)=>pins[i]||b.sleepState===CANNON.Body.SLEEPING||(b.velocity.norm()<.06&&b.angularVelocity.norm()<.06));
  still=calm?still+1:0;
  if(still<15&&performance.now()-t0<9000)return;
- const faces=dice.map(d=>topFace(d.body));
- /* a die must lie flat on the felt: not tilted, not on top of another die */
- const bad=dice.filter((d,i)=>faces[i].flat<.97||d.body.position.y>H*1.25);
- if(bad.length){ /* a die is stacked or leaning: vibrate again briefly to shake it down */
-  shake(rnd(.6,.9));still=0;t0=performance.now();return;
- }
- rolling=false;rollBtn.disabled=false;settle(faces.map(f=>f.val));
+ if(phase==='throw'){shake(2);return} /* every round ends with a 2-second vibration */
+ pins.fill(null);
+ if(!dice.every(({body:b})=>isGood(b))){shake(2);return} /* still one on top or leaning: vibrate again */
+ phase='idle';rolling=false;rollBtn.disabled=false;settle(dice.map(d=>topFace(d.body).val));
 }
 const LABEL={big:'大',small:'小',triple:'豹子'};
 const kind=v=>v[0]===v[1]&&v[1]===v[2]?'triple':(v[0]+v[1]+v[2]>=11?'big':'small');
@@ -400,8 +420,8 @@ const ro=new ResizeObserver(fit);ro.observe(stage);fit();
 let last=performance.now(),acc=0,simT=0;const DT=1/120;
 function loop(now){
  acc+=Math.min(.1,(now-last)/1000);last=now;
- while(acc>=DT){simT+=DT;vibrate(simT);world.step(DT);acc-=DT}
- dice.forEach(({mesh,body})=>{mesh.position.copy(body.position);mesh.quaternion.copy(body.quaternion)});
+ while(acc>=DT){simT+=DT;vibrate(simT);world.step(DT);holdPins();acc-=DT}
+ dice.forEach(({mesh,body})=>{mesh.position.copy(body.position).add(plat.position);mesh.quaternion.copy(body.quaternion)});
  if(rolling)check();
  rollingSound();
  renderer.render(scene,cam);requestAnimationFrame(loop);
