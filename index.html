@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#140406;--felt:#7c0d16;--felt2:#5a0910;--ink:#fbefd6;--mute:#d9b9a0;--gold:#f0c75e;--gold2:#a8802a;--big:#ff4d5e;--small:#5cc3ff;--line:#3a1216}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0;touch-action:manipulation} /* no double-tap zoom; pinch zoom still works */
 body{margin:0;background:radial-gradient(ellipse at 50% 0,#3a0a10,var(--bg) 70%) fixed;color:var(--ink);font:16px/1.5 system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
 main{max-width:1100px;margin:0 auto;padding:10px 14px 32px}
 .top{display:flex;flex-direction:column;height:100svh;min-height:520px;padding-bottom:12px}
